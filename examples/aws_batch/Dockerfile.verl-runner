@@ -1,0 +1,20 @@
+FROM 684288478426.dkr.ecr.us-east-1.amazonaws.com/verl:ngc-cu124-vllm0.8.3-sglang0.4.5-mcore0.12.0-te2.2-install-aws-20250506
+
+RUN export NVTE_FRAMEWORK=pytorch && pip3 install --no-cache-dir boto3 awscurl
+
+RUN wget https://github.com/peak/s5cmd/releases/download/v2.2.2/s5cmd_2.2.2_Linux-64bit.tar.gz && \
+    tar -xzf s5cmd_2.2.2_Linux-64bit.tar.gz && \
+    mv s5cmd /usr/local/bin/ && \
+    chmod +x /usr/local/bin/s5cmd && \
+    rm s5cmd_2.2.2_Linux-64bit.tar.gz
+
+RUN pip3 install --no-cache-dir math-verify
+
+# Copy the entire project (including setup.py and the verl/ package subdirectory)
+COPY . /root/code/verl/
+
+WORKDIR /root/code/verl
+RUN pip3 install -e .
+
+# # Set PYTHONPATH to point to the parent of the verl package
+# ENV PYTHONPATH="/root/code:${PYTHONPATH}"
