@@ -1,0 +1,5 @@
+[default]
+credential_process = python3 -m "src.aws.get_aws_credentials" -s greenland -p greenland "arn:aws:iam::684288478426:role/GreenlandCrossAccountAccessRole"
+
+[profile greenland]
+credential_source = EcsContainer

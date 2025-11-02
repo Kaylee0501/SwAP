@@ -1,0 +1,447 @@
+#!/usr/bin/env python
+"""
+Script to run DeepSeek-R1-Distill-Qwen-7B model with dynamic thinking budget on test samples.
+"""
+import argparse
+import json
+import logging
+import os
+import tempfile
+from typing import Dict, List, Optional
+import boto3
+import glob
+from tqdm import tqdm
+from boto3.s3.transfer import TransferConfig
+
+# Import required modules (adjust these imports based on your environment)
+try:
+    from transformers import AutoTokenizer
+    from vllm import LLM, SamplingParams
+except ImportError:
+    print("Please install required packages: pip install -U vllm transformers boto3")
+    exit(1)
+
+# Configure logging
+logging.basicConfig(
+    level=logging.INFO,
+    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
+)
+log = logging.getLogger(__name__)
+
+def format_prompt_content(prompt_text: str, possible_answers: Optional[List[str]]) -> str:
+    """Helper to format prompt text with MC options and answer instruction."""
+    content = prompt_text
+    is_multiple_choice = bool(possible_answers)
+
+    if is_multiple_choice:
+        content += "\n\n"
+        for i, answer in enumerate(possible_answers):
+            letter = chr(65 + i)  # A, B, C, D, etc.
+            content += f"{letter}. {answer}\n"
+
+    # Add instruction for answer format
+    if is_multiple_choice:
+        content += "\n\nProvide your final answer as a single letter in the format <answer>X</answer>, where X is your chosen option."
+    else:
+        content += "\n\nProvide your final answer in the format <answer>X</answer>, where X is the final answer."
+
+    return content
+
+def get_reasoning_system_prompt(
+    reasoning_budget: int,
+    is_multiple_choice: bool = False,
+    prompt_use_all_budget: bool = True,
+) -> str:
+    """Get system prompt content related to reasoning budget and answering format."""
+
+    if is_multiple_choice:
+        answering_instruction = "select your answer from the provided options"
+    else:
+        answering_instruction = "provide your answer"
+
+    if reasoning_budget == 0:
+        # Use a simple instruction for zero budget, focusing on the format
+        return f"\nDon't think. Directly {answering_instruction} and clearly indicate your final answer using <answer>X</answer> format."
+
+    # Determine thinking intensity keyword based on budget
+    if reasoning_budget == 0:
+        thinking_keyword = "don't think"
+    elif 0 < reasoning_budget < 2048:
+        thinking_keyword = "think"
+    elif 2048 <= reasoning_budget < 8192:
+        thinking_keyword = "think harder"
+    elif reasoning_budget >= 8192:
+        thinking_keyword = "ultrathink"
+
+    forced_thinking_token_budget_instruction = ""
+    if reasoning_budget > 0:
+        forced_thinking_token_budget_instruction = f"You have a thinking token budget of about {reasoning_budget} tokens. "
+
+        if prompt_use_all_budget:
+            forced_thinking_token_budget_instruction += f"(IMPORTANT: {thinking_keyword.capitalize()}! YOU SHOULD AIM TO USE A SIGNIFICANT PORTION OF YOUR THINKING BUDGET BEFORE ANSWERING)."
+        else:
+            forced_thinking_token_budget_instruction += "(You don't need to use all of your thinking budget before answering)."
+
+    # Construct the reasoning prompt part
+    reasoning_prompt_part = (
+        f"\nUse a thinking process to analyze the problem step-by-step. "
+        f"{forced_thinking_token_budget_instruction}"
+    ).strip()
+
+    # Combine reasoning part with the answering instruction
+    reasoning_system_prompt = (
+        f"{reasoning_prompt_part}\n"
+        f"After your thinking process, {answering_instruction} and clearly indicate your final answer using <answer>X</answer> format."
+    )
+
+    return reasoning_system_prompt
+
+def prepare_prompt(
+    prompt_text: str,
+    possible_answers: Optional[List[str]],
+    reasoning_budget: int,
+    system_prompt: str = "You are a helpful AI assistant that analyzes problems carefully and provides accurate answers.",
+    prompt_use_all_budget: bool = True,
+) -> List[Dict[str, str]]:
+    """
+    Prepare a prompt formatted as a list of message dictionaries.
+    """
+    messages = []
+    
+    # Add system prompt with reasoning instructions
+    is_multiple_choice = bool(possible_answers)
+    base_system_prompt = system_prompt
+    reasoning_part = get_reasoning_system_prompt(
+        reasoning_budget=reasoning_budget,
+        is_multiple_choice=is_multiple_choice,
+        prompt_use_all_budget=prompt_use_all_budget,
+    )
+    
+    full_system_prompt = base_system_prompt + "\n" + reasoning_part
+    messages.append({"role": "system", "content": full_system_prompt})
+
+    # Format the user question
+    final_task_prompt = format_prompt_content(prompt_text, possible_answers)
+    messages.append({"role": "user", "content": final_task_prompt})
+
+    # Add assistant prefill if needed (for zero budget)
+    if reasoning_budget == 0:
+        # Useful for r1 models to avoid thinking when the budget is 0
+        messages.append({"role": "assistant", "content": "<think></think>"})
+
+    return messages
+
+def calculate_max_tokens(reasoning_budget: int, base_tokens: int = 1024) -> int:
+    """
+    Calculate the maximum tokens for a response.
+    """
+    # Ensure budget is not negative for calculation
+    if reasoning_budget < 0:
+        return 16384 + base_tokens
+    else:
+        effective_budget = max(0, reasoning_budget)
+        return effective_budget + base_tokens
+
+def is_s3_path(path):
+    """Check if a path is an S3 path."""
+    return path.startswith("s3://")
+
+def get_s3_bucket_key(s3_path):
+    """Get the bucket name and key from an S3 path."""
+    if not s3_path.startswith("s3://"):
+        raise ValueError(f"Invalid S3 path: {s3_path}")
+    parts = s3_path[5:].split("/", 1)
+    bucket_name = parts[0]
+    s3_key = parts[1] if len(parts) > 1 else ""
+    return bucket_name, s3_key
+
+def download_s3_folder(s3_path, local_dir=None):
+    """Download a folder from S3 to a local directory."""
+    s3 = boto3.resource("s3")
+    bucket_name, s3_prefix = get_s3_bucket_key(s3_path)
+    bucket = s3.Bucket(bucket_name)
+    transfer_config = TransferConfig(
+            multipart_chunksize=128 * 1024 * 1024,
+            max_concurrency=20)
+    for obj in bucket.objects.filter(Prefix=s3_prefix):
+        target = (
+            obj.key
+            if local_dir is None
+            else os.path.join(local_dir, os.path.relpath(obj.key, s3_prefix))
+        )
+        if not os.path.exists(os.path.dirname(target)):
+            os.makedirs(os.path.dirname(target))
+        if obj.key[-1] == "/":
+            continue
+        print("try to download {} to {}".format(str(obj.key), str(target)))
+        bucket.download_file(obj.key, target, Config=transfer_config)
+        print("try to download {} to {}. done".format(str(obj.key), str(target)))
+
+def load_samples(jsonl_path: str):
+    """Load samples from a JSONL file."""
+    samples = []
+    with open(jsonl_path, 'r') as f:
+        for line in f:
+            try:
+                sample = json.loads(line.strip())
+                samples.append(sample)
+            except json.JSONDecodeError:
+                log.warning(f"Error parsing JSONL line: {line}")
+                continue
+    log.info(f"Loaded {len(samples)} samples from {jsonl_path}")
+    return samples
+
+def check_processed_samples(output_dir: str) -> Dict[int, List[str]]:
+    """
+    Check which samples have already been processed for each reasoning budget.
+    Returns a dictionary mapping budget -> list of processed sample IDs.
+    """
+    processed_samples = {}
+    
+    # Look for existing result files
+    result_files = glob.glob(os.path.join(output_dir, "results_budget_*.jsonl"))
+    
+    for file_path in result_files:
+        try:
+            # Extract budget from filename
+            budget = int(os.path.basename(file_path).split('_')[-1].split('.')[0])
+            processed_samples[budget] = []
+            
+            # Read the JSONL file to get processed sample IDs
+            with open(file_path, 'r') as f:
+                for line in f:
+                    try:
+                        result = json.loads(line)
+                        processed_samples[budget].append(str(result['sample_id']))
+                    except json.JSONDecodeError:
+                        continue
+            
+            log.info(f"Found {len(processed_samples[budget])} processed samples for budget {budget}")
+        except Exception as e:
+            log.warning(f"Error processing existing result file {file_path}: {e}")
+    
+    return processed_samples
+
+def run_evaluation_with_dynamic_budget(
+    model_name: str,
+    samples: List[Dict],
+    reasoning_budgets: List[int],
+    output_dir: str,
+    batch_size: int = 1,
+    temperature: float = 0.6,
+    top_p: float = 0.95,
+    resume: bool = True,
+):
+    """
+    Run evaluation with dynamic thinking budget.
+    """
+    os.makedirs(output_dir, exist_ok=True)
+    
+    # Check for already processed samples if resuming
+    processed_samples = {}
+    if resume:
+        processed_samples = check_processed_samples(output_dir)
+        if processed_samples:
+            log.info(f"Found existing results. Will resume processing.")
+    
+    # Handle S3 model path if needed
+    tmpdir = None
+    model_path = model_name
+    if is_s3_path(model_path):
+        log.info(f"Downloading model from S3: {model_path}")
+        tmpdir = tempfile.TemporaryDirectory()
+        download_s3_folder(model_path, tmpdir.name)
+        model_path = tmpdir.name
+        log.info(f"Model downloaded to {model_path}")
+    
+    # Initialize tokenizer and VLLM
+    log.info(f"Initializing tokenizer and VLLM with model: {model_path}")
+    tokenizer = AutoTokenizer.from_pretrained(model_path)
+    llm = LLM(model=model_path)
+    
+    all_results = []
+    
+    for budget in reasoning_budgets:
+        log.info(f"Processing with reasoning budget: {budget}")
+        
+        # Create or open the results file for this budget in append mode
+        budget_output_file = os.path.join(output_dir, f"results_budget_{budget}.jsonl")
+        
+        # Get list of already processed sample IDs for this budget
+        already_processed_ids = processed_samples.get(budget, []) if resume else []
+        log.info(f"Skipping {len(already_processed_ids)} already processed samples for budget {budget}")
+        
+        # Track samples to process for this budget
+        samples_to_process = []
+        for sample in samples:
+            sample_id = str(sample.get("id", "unknown"))
+            if sample_id not in already_processed_ids:
+                samples_to_process.append(sample)
+        
+        log.info(f"Processing {len(samples_to_process)} remaining samples for budget {budget}")
+        
+        for i in tqdm(range(0, len(samples_to_process), batch_size), desc=f"Budget {budget}"):
+            batch = samples_to_process[i:i+batch_size]
+            batch_prompts = []
+            
+            # Create prompts for each sample in the batch
+            for sample in batch:
+                question = sample.get("problem", "")  # Using 'problem' key instead of 'question'
+                possible_answers = sample.get("choices", None)  # None for open-ended questions
+                
+                messages = prepare_prompt(
+                    prompt_text=question,
+                    possible_answers=possible_answers,
+                    reasoning_budget=budget,
+                    prompt_use_all_budget=True,
+                )
+                
+                # Convert chat messages to a single prompt string using the tokenizer's chat template
+                prompt_text = tokenizer.apply_chat_template(messages, tokenize=False)
+                batch_prompts.append(prompt_text)
+            
+            # Set sampling parameters
+            max_tokens = calculate_max_tokens(budget)
+            sampling_params = SamplingParams(
+                temperature=temperature,
+                top_p=top_p,
+                max_tokens=max_tokens,
+            )
+            
+            # Run inference
+            try:
+                outputs = llm.generate(batch_prompts, sampling_params)
+                
+                # Process outputs
+                for j, output in enumerate(outputs):
+                    sample_index = i + j
+                    if sample_index >= len(samples):
+                        break
+                        
+                    sample = batch[j]
+                    generated_text = output.outputs[0].text
+                    
+                    # Tokenize the generated text to get token IDs and count
+                    token_ids = tokenizer.encode(generated_text, add_special_tokens=False)
+                    
+                    result = {
+                        "sample_id": sample.get("id", f"sample_{sample_index}"),
+                        "problem": sample.get("problem", ""),
+                        "reasoning_budget": budget,
+                        "generated_text": generated_text,
+                        "ground_truth": sample.get("answer", ""),  # Use 'answer' key as ground truth
+                        "solution": sample.get("solution", ""),  # Store the explanation/solution
+                        "token_ids": token_ids,  # Add token IDs
+                        "token_count": len(token_ids),  # Add token count
+                    }
+                    
+                    # Save the individual result immediately to the JSONL file
+                    with open(budget_output_file, 'a') as f:
+                        f.write(json.dumps(result) + '\n')
+                    
+                    # Also collect for the final aggregated results
+                    all_results.append(result)
+                    
+            except Exception as e:
+                log.error(f"Error in batch processing: {e}")
+                continue
+    
+    # Aggregate all results from individual JSONL files
+    log.info("Aggregating all results...")
+    aggregated_results = []
+    for budget in reasoning_budgets:
+        budget_file = os.path.join(output_dir, f"results_budget_{budget}.jsonl")
+        if os.path.exists(budget_file):
+            with open(budget_file, 'r') as f:
+                for line in f:
+                    try:
+                        result = json.loads(line)
+                        aggregated_results.append(result)
+                    except json.JSONDecodeError as e:
+                        log.warning(f"Error parsing result line: {e}")
+    
+    # Save aggregated results
+    all_results_file = os.path.join(output_dir, "all_results.json")
+    with open(all_results_file, 'w') as f:
+        json.dump(aggregated_results, f, indent=2)
+    
+    log.info(f"All results saved to {all_results_file}")
+    
+    # Clean up temporary directory if it was created
+    if tmpdir is not None:
+        tmpdir.cleanup()
+        log.info("Temporary directory cleaned up")
+    
+    return aggregated_results
+
+def main():
+    parser = argparse.ArgumentParser(description='Run DeepSeek model with dynamic thinking budget')
+    parser.add_argument('--model', type=str, default="cognitivecomputations/DeepSeek-R1-Distill-Qwen-7B",
+                        help='Model name or path')
+    parser.add_argument('--input', type=str, default="/data/test_sample.jsonl",
+                        help='Path to input JSONL file')
+    parser.add_argument('--output', type=str, default="./results",
+                        help='Directory to save results')
+    parser.add_argument('--budgets', type=str, default="0,1024,2048,4096,8192",
+                        help='Comma-separated list of reasoning budgets')
+    parser.add_argument('--batch-size', type=int, default=1,
+                        help='Batch size for inference')
+    parser.add_argument('--temperature', type=float, default=0.6,
+                        help='Temperature for sampling')
+    parser.add_argument('--top-p', type=float, default=0.95,
+                        help='Top-p for sampling')
+    parser.add_argument('--no-resume', action='store_true',
+                        help='Disable resumption from previous runs')
+    parser.add_argument('--aggregate-only', action='store_true',
+                        help='Only aggregate existing results without running inference')
+    
+    args = parser.parse_args()
+    
+    # Convert budgets string to list of integers
+    reasoning_budgets = [int(b.strip()) for b in args.budgets.split(",")]
+    
+    # Create output directory if it doesn't exist
+    os.makedirs(args.output, exist_ok=True)
+    
+    # If aggregate-only flag is set, only aggregate existing results
+    if args.aggregate_only:
+        log.info("Aggregation-only mode: collecting existing results...")
+        aggregated_results = []
+        for budget in reasoning_budgets:
+            budget_file = os.path.join(args.output, f"results_budget_{budget}.jsonl")
+            if os.path.exists(budget_file):
+                log.info(f"Processing {budget_file}...")
+                with open(budget_file, 'r') as f:
+                    for line in f:
+                        try:
+                            result = json.loads(line)
+                            aggregated_results.append(result)
+                        except json.JSONDecodeError as e:
+                            log.warning(f"Error parsing result line: {e}")
+        
+        # Save aggregated results
+        all_results_file = os.path.join(args.output, "all_results.json")
+        with open(all_results_file, 'w') as f:
+            json.dump(aggregated_results, f, indent=2)
+        
+        log.info(f"All results saved to {all_results_file}")
+        return
+    
+    # Otherwise, run the full evaluation
+    # Load samples
+    samples = load_samples(args.input)
+    
+    # Run evaluation with resume flag based on args
+    run_evaluation_with_dynamic_budget(
+        model_name=args.model,
+        samples=samples,
+        reasoning_budgets=reasoning_budgets,
+        output_dir=args.output,
+        batch_size=args.batch_size,
+        temperature=args.temperature,
+        top_p=args.top_p,
+        resume=not args.no_resume,
+    )
+
+if __name__ == "__main__":
+    main()

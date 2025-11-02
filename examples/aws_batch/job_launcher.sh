@@ -7,7 +7,7 @@
  
 set -eu
  
-REGION=ap-south-1 
+REGION=us-west-2 
 USER=$(whoami)
 JOB_NAME="verl_grpo_dyc2_Lpeny0-5_0-7_1-3_gamma1_verify"
 NUM_NODES=1
@@ -30,8 +30,8 @@ setup_scheduler_greenland() {
         aws configure set --profile 'greenland' s3.max_concurrent_requests 32; \
         export AWS_PROFILE=greenland; "
  
-    INITIATIVE_ID=Neo-post-training
-    INSTANCE_TYPE=p5.48xlarge
+    INITIATIVE_ID=Rufus-data
+    INSTANCE_TYPE=p5en.48xlarge
     IS_PRODUCTION=true
     ROLE=arn:aws:iam::684288478426:role/GreenlandCrossAccountAccessRole
     
