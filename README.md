@@ -1,6 +1,8 @@
-<h1 align="center">SwAP</h1>
+<p align="center">
+  <img src="assets/swap.svg" width="120" height="40" alt="SwAP">
+</p>
 
-<h2 align="center">Stepwise Penalization for Length-Efficient<br>Chain-of-Thought Reasoning</h2>
+<h3 align="center">Stepwise Penalization for Length-Efficient<br>Chain-of-Thought Reasoning</h3>
 
 <p align="center"><b>NeurIPS 2026</b></p>
 
