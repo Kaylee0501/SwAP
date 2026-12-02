@@ -36,7 +36,7 @@ For the complete math and science suite:
 CUDA_VISIBLE_DEVICES=0 python -m swap.evaluate \
   --model Kaylee0501/SwAP-1.5B-theta0.3 \
   --data-dir data/eval \
-  --n 16 --temperature 0.8 --top-p 0.95 --max-tokens 16384 \
+  --n 16 --temperature 0.6 --top-p 0.95 --max-tokens 32768 \
   --seed 0 --output-dir outputs/eval-swap-1.5b
 ```
 

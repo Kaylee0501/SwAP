@@ -31,8 +31,8 @@
 ## Setup & quick start
 
 ```bash
-git clone https://github.com/Kaylee0501/step-GRPO.git
-cd step-GRPO
+git clone https://github.com/Kaylee0501/SwAP.git
+cd SwAP
 python3.12 -m venv .venv
 source .venv/bin/activate
 bash scripts/install.sh
@@ -47,11 +47,11 @@ CUDA_VISIBLE_DEVICES=0 python -m swap.infer \
 
 ## Training
 
-Prepare [DeepScaleR](https://huggingface.co/datasets/agentica-org/DeepScaleR-Preview-Dataset), then train SwAP-1.5B on four GPUs:
+Prepare [DeepScaleR](https://huggingface.co/datasets/agentica-org/DeepScaleR-Preview-Dataset), then train SwAP-1.5B on eight H100 GPUs:
 
 ```bash
 python -m swap.prepare_data train
-GPUS=0,1,2,3 bash scripts/train_1.5b.sh algorithm.theta=0.3
+GPUS=0,1,2,3,4,5,6,7 bash scripts/train_1.5b.sh algorithm.theta=0.3
 ```
 
 **Tune compression with θ.** `algorithm.theta` weights the step-wise objective, including progress rewards and adaptive length penalties. Larger values generally encourage stronger compression and can trade off accuracy. The default is **0.3**; change it in the command above to adjust the balance.
@@ -73,7 +73,7 @@ CUDA_VISIBLE_DEVICES=0 python -m swap.evaluate \
 
 This evaluates the released SwAP-1.5B checkpoint. Use the same `--datasets` selection in both commands to evaluate `amc23`, `aime2024`, `aime2025`, or `gpqa`. Add `--model /path/to/checkpoint` to evaluate your own model.
 
-Defaults: **16 samples/question, T=0.8, top-p=0.95, 16,384 tokens**. Accuracy and average response length are saved in `summary.json`.
+Defaults: **16 samples/question, T=0.6, top-p=0.95, 32,768 tokens**. Accuracy and average response length are saved in `summary.json`.
 
 <details>
 <summary>Evaluate all five math and science benchmarks</summary>

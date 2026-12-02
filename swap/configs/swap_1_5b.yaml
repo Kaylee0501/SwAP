@@ -19,7 +19,7 @@ algorithm:
 data:
   train_files: ${oc.env:SWAP_DATA_DIR,data/deepscaler}/train.parquet
   val_files: ${oc.env:SWAP_DATA_DIR,data/deepscaler}/test.parquet
-  train_batch_size: 64
+  train_batch_size: 128
   max_prompt_length: 512
   max_response_length: 12000
   filter_overlong_prompts: true
@@ -49,7 +49,7 @@ actor_rollout_ref:
   rollout:
     name: vllm
     n: 16
-    temperature: 1.0
+    temperature: 0.6
     tensor_model_parallel_size: 1
     gpu_memory_utilization: 0.55
     max_num_batched_tokens: 16384
@@ -82,7 +82,7 @@ reward_model:
     max_token_len: 1024
     step_scoring_batch_size: 4096
     tokens_per_step: 350
-    max_steps: 20
+    max_steps: 25
     num_cpu_workers: 8
 
 trainer:
@@ -91,7 +91,7 @@ trainer:
   logger: [console]
   project_name: swap
   experiment_name: swap-1.5b
-  n_gpus_per_node: 4
+  n_gpus_per_node: 8
   nnodes: 1
   save_freq: 10
   test_freq: 15
@@ -99,6 +99,7 @@ trainer:
   default_local_dir: ${oc.env:SWAP_OUTPUT_DIR,outputs/swap-1.5b}
   resume_mode: auto
   total_epochs: 2
+  total_training_steps: 623
 
 ray_init:
   num_cpus: 16

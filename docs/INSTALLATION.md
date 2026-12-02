@@ -5,8 +5,8 @@ Use Linux, a fresh Python 3.12 environment, and NVIDIA GPUs. The pinned package 
 ## Install from source
 
 ```bash
-git clone https://github.com/Kaylee0501/step-GRPO.git
-cd step-GRPO
+git clone https://github.com/Kaylee0501/SwAP.git
+cd SwAP
 
 python3.12 -m venv .venv
 source .venv/bin/activate
@@ -68,4 +68,4 @@ CUDA_VISIBLE_DEVICES=0 python -m swap.infer --prompt "What is the sum of the fir
 
 ## GPU memory
 
-The training recipe uses four GPUs, bf16, FSDP, FlashAttention, and gradient checkpointing. Memory needs depend on GPU capacity and generated sequence lengths. On a smaller GPU, reduce the scoring batch size and vLLM memory fraction, or increase rollout tensor parallelism; see [training notes](TRAINING.md). Smoke-test a short run before allocating a full training job.
+The training recipe uses eight H100 GPUs, bf16, FSDP, FlashAttention, and gradient checkpointing. Memory needs depend on GPU capacity and generated sequence lengths. On a smaller GPU, reduce the scoring batch size and vLLM memory fraction, or increase rollout tensor parallelism; see [training notes](TRAINING.md). Smoke-test a short run before allocating a full training job.

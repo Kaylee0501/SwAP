@@ -1,14 +1,20 @@
 """CPU tests for data, configuration and evaluation semantics."""
 
+import contextlib
+import io
+import json
 from pathlib import Path
 import random
+import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from hydra import compose, initialize_config_module
 from omegaconf import OmegaConf
 
 from swap.evaluate import grade_one, load_items, score_records, summarize
+from swap.evaluate import main as evaluate_main
 from swap.prepare_data import evaluation_record, training_record, write_parquet
 
 
@@ -19,11 +25,56 @@ class WorkflowTest(unittest.TestCase):
         OmegaConf.resolve(config)
         self.assertEqual(config.algorithm.adv_estimator, "grpo_step")
         self.assertEqual(config.algorithm.theta, 0.3)
-        self.assertEqual(config.data.train_batch_size, 64)
+        self.assertEqual(config.data.train_batch_size, 128)
         self.assertEqual(config.actor_rollout_ref.rollout.n, 16)
+        self.assertEqual(config.actor_rollout_ref.rollout.temperature, 0.6)
+        self.assertEqual(config.data.max_response_length, 12000)
+        self.assertEqual(config.trainer.total_epochs, 2)
+        self.assertEqual(config.trainer.total_training_steps, 623)
+        self.assertEqual(config.trainer.n_gpus_per_node, 8)
+        self.assertEqual(config.algorithm.beta, 1.0)
+        self.assertEqual(config.reward_model.reward_kwargs.step_len_penalty_coef, 1.0)
+        self.assertEqual(config.reward_model.reward_kwargs.tokens_per_step, 350)
         self.assertFalse(config.actor_rollout_ref.rollout.engine_kwargs.vllm.compilation_config.use_inductor)
-        self.assertEqual(config.reward_model.reward_kwargs.max_steps, 20)
+        self.assertEqual(config.reward_model.reward_kwargs.max_steps, 25)
         self.assertEqual(config.reward_model.reward_kwargs.num_cpu_workers, 0)
+
+    def test_evaluation_cli_records_paper_defaults(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            write_parquet(
+                [{"prompt": [{"role": "user", "content": "Choose A."}], "reward_model": {"ground_truth": "A"}}],
+                root / "gpqa_diamond_test.parquet",
+            )
+            predictions = root / "predictions.jsonl"
+            predictions.write_text(
+                "".join(
+                    json.dumps({"dataset": "gpqa", "idx": 0, "k": i, "text": "Answer: A", "ntok": 3, "finish": "stop"})
+                    + "\n"
+                    for i in range(16)
+                )
+            )
+            argv = [
+                "swap.evaluate",
+                "--datasets",
+                "gpqa",
+                "--data-dir",
+                str(root),
+                "--predictions",
+                str(predictions),
+                "--output-dir",
+                str(root / "results"),
+                "--score-workers",
+                "0",
+            ]
+            with patch.object(sys, "argv", argv), contextlib.redirect_stdout(io.StringIO()):
+                evaluate_main()
+            summary = json.loads((root / "results/summary.json").read_text())
+            self.assertEqual(summary["evaluation"]["temperature"], 0.6)
+            self.assertEqual(summary["evaluation"]["top_p"], 0.95)
+            self.assertEqual(summary["evaluation"]["max_tokens"], 32768)
+            self.assertEqual(summary["evaluation"]["n"], 16)
+            self.assertEqual(summary["datasets"]["gpqa"]["accuracy"], 100.0)
 
     def test_data_roundtrip_and_prompt_suffix(self):
         row = training_record({"problem": "Compute 2+2.", "answer": "4"}, 0, "train")
