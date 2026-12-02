@@ -11,6 +11,8 @@
   <a href="https://huggingface.co/models?author=Kaylee0501&amp;search=SwAP"><img src="https://img.shields.io/badge/Hugging%20Face-Models-FFD21E?style=flat-square&logo=huggingface&logoColor=FFD21E" alt="SwAP models on Hugging Face"></a>
 </p>
 
+Reasoning models often overthink, but penalizing total length can suppress useful reasoning along with redundant steps.
+
 **SwAP** introduces **stepwise allocation of length penalties**, redistributing the overall penalty according to each step's information gain toward the correct answer. Less informative steps receive larger penalties, reducing redundant reasoning while preserving useful steps.
 
 <p align="center">
