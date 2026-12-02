@@ -28,8 +28,8 @@ Reasoning models often overthink: many steps add length without making meaningfu
 </p>
 
 <p align="center">
-  <a href="assets/results.png"><img src="assets/results.png" width="100%" alt="Full paper results, Table 1: DeepSeek-Distill-Qwen-1.5B and 7B compared with all baselines on MATH-500, AMC23, AIME24, AIME25, GPQA, and LiveCodeBench. SwAP achieves the highest average accuracy at both scales, with 56.3% and 50.0% fewer tokens than the base models."></a>
-  <br><sub>Table 1 from the paper. Accuracy ↑ / generated tokens ↓. Click to enlarge.</sub>
+  <a href="assets/results.png"><img src="assets/results.png" width="100%" alt="Full paper results, Table 1: DeepSeek-Distill-Qwen-1.5B and 7B compared with all baselines across six benchmarks. SwAP achieves the highest average accuracy at both scales, with 56.3% and 50.0% fewer tokens than the base models."></a>
+  <br><sub>Table 1 from the paper. Accuracy ↑ / generated tokens ↓.</sub>
 </p>
 
 ## Setup & quick start
@@ -42,7 +42,7 @@ source .venv/bin/activate
 bash scripts/install.sh
 ```
 
-Try the released [SwAP checkpoint](https://huggingface.co/Kaylee0501/SwAP-1.5B-theta0.3):
+Try [SwAP-1.5B](https://huggingface.co/Kaylee0501/SwAP-1.5B):
 
 ```bash
 CUDA_VISIBLE_DEVICES=0 python -m swap.infer \
@@ -62,7 +62,7 @@ GPUS=0,1,2,3,4,5,6,7 bash scripts/train_1.5b.sh algorithm.theta=0.3
 
 **Implementation:** [step rewards and penalties](verl/workers/reward_manager/step_pos_reward.py) · [GRPO advantage](verl/trainer/ppo/core_algos.py) · [training recipe](swap/configs/swap_1_5b.yaml).
 
-Checkpoints are saved under `outputs/swap-1.5b/`. See the [training guide](docs/TRAINING.md) for custom paths, resuming, and export to Hugging Face format.
+See the [training guide](docs/TRAINING.md) for SwAP settings and custom data/model paths.
 
 ## Evaluation
 
@@ -88,7 +88,7 @@ CUDA_VISIBLE_DEVICES=0 python -m swap.evaluate \
   --output-dir outputs/eval-swap-1.5b
 ```
 
-GPQA requires [dataset access](https://huggingface.co/datasets/Idavidrein/gpqa) and `hf auth login`. See the [evaluation guide](docs/EVALUATION.md) for metrics, saved generations, and the separate LiveCodeBench harness.
+GPQA requires [dataset access](https://huggingface.co/datasets/Idavidrein/gpqa) and `hf auth login`. See the [evaluation guide](docs/EVALUATION.md) for dataset selection and custom model paths.
 
 </details>
 

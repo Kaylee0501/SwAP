@@ -7,7 +7,7 @@ from swap.prepare_data import MATH_SUFFIX
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--model", default="Kaylee0501/SwAP-1.5B-theta0.3")
+    parser.add_argument("--model", default="Kaylee0501/SwAP-1.5B")
     parser.add_argument("--prompt", default="Find all real x such that x^2 - 5x + 6 = 0.")
     parser.add_argument("--max-new-tokens", type=int, default=32768)
     parser.add_argument("--temperature", type=float, default=0.6)

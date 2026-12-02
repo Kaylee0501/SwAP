@@ -160,7 +160,7 @@ def summarize(records, scores):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--model", default="Kaylee0501/SwAP-1.5B-theta0.3")
+    parser.add_argument("--model", default="Kaylee0501/SwAP-1.5B")
     parser.add_argument("--revision", help="Optional Hugging Face model revision")
     parser.add_argument("--data-dir", default="data/eval")
     parser.add_argument("--output-dir", required=True)

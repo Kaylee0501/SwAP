@@ -65,7 +65,3 @@ If you only need the model, `swap.infer` uses Transformers and does not require 
 python -m pip install transformers==4.54.1 accelerate==1.15.0
 CUDA_VISIBLE_DEVICES=0 python -m swap.infer --prompt "What is the sum of the first 100 positive integers?"
 ```
-
-## GPU memory
-
-The training recipe uses eight H100 GPUs, bf16, FSDP, FlashAttention, and gradient checkpointing. Memory needs depend on GPU capacity and generated sequence lengths. On a smaller GPU, reduce the scoring batch size and vLLM memory fraction, or increase rollout tensor parallelism; see [training notes](TRAINING.md). Smoke-test a short run before allocating a full training job.
