@@ -1,0 +1,6 @@
+# Install the CUDA 12.8 wheels before the remaining runtime dependencies.
+# Keep these versions aligned with requirements.txt.
+--index-url https://download.pytorch.org/whl/cu128
+torch==2.7.1
+torchvision==0.22.1
+torchaudio==2.7.1

@@ -1,0 +1,104 @@
+defaults:
+  - ppo_trainer
+  - _self_
+
+hydra:
+  searchpath:
+    - pkg://verl.trainer.config
+  job:
+    chdir: false
+  run:
+    dir: ${trainer.default_local_dir}/hydra/${now:%Y-%m-%d_%H-%M-%S}
+
+algorithm:
+  adv_estimator: grpo_step
+  beta: 1.0
+  theta: 0.3
+  use_kl_in_reward: false
+
+data:
+  train_files: ${oc.env:SWAP_DATA_DIR,data/deepscaler}/train.parquet
+  val_files: ${oc.env:SWAP_DATA_DIR,data/deepscaler}/test.parquet
+  train_batch_size: 64
+  max_prompt_length: 512
+  max_response_length: 12000
+  filter_overlong_prompts: true
+  truncation: right
+  return_raw_chat: false
+
+actor_rollout_ref:
+  model:
+    path: ${oc.env:SWAP_MODEL,deepseek-ai/DeepSeek-R1-Distill-Qwen-1.5B}
+    use_remove_padding: true
+    enable_gradient_checkpointing: true
+  actor:
+    optim:
+      lr: 1.0e-6
+    ppo_mini_batch_size: 32
+    ppo_micro_batch_size_per_gpu: 2
+    use_dynamic_bsz: false
+    ppo_max_token_len_per_gpu: 32768
+    use_kl_loss: true
+    kl_loss_coef: 0.001
+    kl_loss_type: low_var_kl
+    entropy_coeff: 0
+    entropy_from_logits_with_chunking: true
+    fsdp_config:
+      param_offload: false
+      optimizer_offload: false
+  rollout:
+    name: vllm
+    n: 16
+    temperature: 1.0
+    tensor_model_parallel_size: 1
+    gpu_memory_utilization: 0.55
+    max_num_batched_tokens: 16384
+    enforce_eager: false
+    engine_kwargs:
+      vllm:
+        compilation_config:
+          use_inductor: false
+    free_cache_engine: true
+    calculate_log_probs: true
+    log_prob_micro_batch_size_per_gpu: 4
+    log_prob_use_dynamic_bsz: true
+    log_prob_max_token_len_per_gpu: 49152
+  ref:
+    log_prob_micro_batch_size_per_gpu: 4
+    log_prob_use_dynamic_bsz: true
+    log_prob_max_token_len_per_gpu: 49152
+    entropy_from_logits_with_chunking: true
+    fsdp_config:
+      param_offload: false
+
+reward_model:
+  reward_manager: step_pos_reward
+  reward_kwargs:
+    enable_step_reward: true
+    step_reward_weight: 0.5
+    step_penalty_weight: 0.3
+    step_len_penalty_coef: 1.0
+    step_len_penalty_max_per_step: 0.15
+    max_token_len: 1024
+    step_scoring_batch_size: 4096
+    tokens_per_step: 350
+    max_steps: 20
+    num_cpu_workers: 8
+
+trainer:
+  critic_warmup: 0
+  val_before_train: false
+  logger: [console]
+  project_name: swap
+  experiment_name: swap-1.5b
+  n_gpus_per_node: 4
+  nnodes: 1
+  save_freq: 10
+  test_freq: 15
+  max_actor_ckpt_to_keep: 3
+  default_local_dir: ${oc.env:SWAP_OUTPUT_DIR,outputs/swap-1.5b}
+  resume_mode: auto
+  total_epochs: 2
+
+ray_init:
+  num_cpus: 16

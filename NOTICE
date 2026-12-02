@@ -1,0 +1,10 @@
+SwAP: Stepwise Penalization for Length-Efficient Chain-of-Thought Reasoning
+
+This distribution includes code from verl (https://github.com/volcengine/verl),
+licensed under the Apache License, Version 2.0. Original copyright and license
+notices are retained in the source files. The SwAP additions implement the
+step-wise reward manager, outcome-process advantage, training recipe, and tools
+for data preparation and evaluation.
+
+Model weights and datasets are obtained separately from their original hosts
+and remain subject to their respective licenses and access conditions.

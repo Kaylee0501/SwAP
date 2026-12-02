@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=77", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "swap-verl"
+version = "0.1.0"
+description = "SwAP: Stepwise Penalization for Length-Efficient Chain-of-Thought Reasoning"
+readme = "README.md"
+requires-python = ">=3.10,<3.13"
+license = "Apache-2.0"
+authors = [{name = "SwAP authors"}]
+dynamic = ["dependencies"]
+
+[project.urls]
+Repository = "https://github.com/Kaylee0501/step-GRPO"
+Paper = "https://arxiv.org/abs/2603.00296"
+Model = "https://huggingface.co/Kaylee0501/SwAP-1.5B-theta0.3"
+
+[tool.setuptools.packages.find]
+include = ["swap*", "verl*"]
+
+[tool.setuptools.dynamic]
+dependencies = {file = ["requirements.txt"]}
+
+[tool.setuptools.package-data]
+swap = ["configs/*.yaml"]
+verl = ["version/*", "trainer/config/*.yaml", "trainer/config/*/*.yaml", "trainer/config/*/*/*.yaml"]
