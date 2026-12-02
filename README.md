@@ -6,7 +6,7 @@
 
 <p align="center">
   <a href="https://arxiv.org/abs/2603.00296"><img src="https://img.shields.io/badge/arXiv-2603.00296-B31B1B?style=flat-square&logo=arxiv&logoColor=white" alt="Paper on arXiv"></a>
-  <a href="https://huggingface.co/Kaylee0501/SwAP-1.5B-theta0.3"><img src="https://img.shields.io/badge/Hugging%20Face-SwAP--1.5B-FFD21E?style=flat-square&logo=huggingface&logoColor=FFD21E" alt="Hugging Face model"></a>
+  <a href="https://huggingface.co/models?author=Kaylee0501&amp;search=SwAP"><img src="https://img.shields.io/badge/Hugging%20Face-Models-FFD21E?style=flat-square&logo=huggingface&logoColor=FFD21E" alt="SwAP models on Hugging Face"></a>
 </p>
 
 **SwAP** uses the model's own log-probability gains to identify useful reasoning steps, then concentrates length penalties on less informative steps. It combines step rewards and answer correctness through GRPO, without an extra reward model.
@@ -38,7 +38,7 @@ source .venv/bin/activate
 bash scripts/install.sh
 ```
 
-Try the released [SwAP-1.5B](https://huggingface.co/Kaylee0501/SwAP-1.5B-theta0.3):
+Try the released [SwAP checkpoint](https://huggingface.co/Kaylee0501/SwAP-1.5B-theta0.3):
 
 ```bash
 CUDA_VISIBLE_DEVICES=0 python -m swap.infer \
