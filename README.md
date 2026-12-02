@@ -94,9 +94,6 @@ GPQA requires [dataset access](https://huggingface.co/datasets/Idavidrein/gpqa) 
 
 ## Citation
 
-<details>
-<summary>BibTeX</summary>
-
 ```bibtex
 @inproceedings{li2026stepwise,
   title     = {Stepwise Penalization for Length-Efficient Chain-of-Thought Reasoning},
@@ -108,8 +105,6 @@ GPQA requires [dataset access](https://huggingface.co/datasets/Idavidrein/gpqa) 
   url       = {https://arxiv.org/abs/2603.00296}
 }
 ```
-
-</details>
 
 ---
 
