@@ -1,6 +1,6 @@
 <h1 align="center">SwAP</h1>
 
-<h3 align="center">Stepwise Penalization for Length-Efficient<br>Chain-of-Thought Reasoning</h3>
+<h2 align="center">Stepwise Penalization for Length-Efficient<br>Chain-of-Thought Reasoning</h2>
 
 <p align="center"><b>NeurIPS 2026</b></p>
 
