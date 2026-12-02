@@ -1,6 +1,6 @@
-<p align="center">
+<h1 align="center">
   <img src="assets/swap.svg" width="120" height="40" alt="SwAP">
-</p>
+</h1>
 
 <h3 align="center">Stepwise Penalization for Length-Efficient<br>Chain-of-Thought Reasoning</h3>
 
