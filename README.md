@@ -14,7 +14,7 @@
 
 Reasoning models often overthink: many steps add length without making meaningful progress toward the answer. Penalizing total length alone can shorten useful reasoning along with redundant steps.
 
-**SwAP** introduces **stepwise allocation of length penalties**. It uses the model's own log-probability gains to measure each step's contribution to the correct answer, then redistributes the overall penalty so that less informative steps receive larger penalties. This targets redundant reasoning while preserving useful steps, without an extra reward model.
+**SwAP** introduces **stepwise allocation of length penalties**. It uses the model's own log-probability gains to measure each step's contribution to the correct answer, then redistributes the overall penalty so that less informative steps receive larger penalties. This targets redundant reasoning while preserving useful steps.
 
 <p align="center">
   <a href="assets/overview.png"><img src="assets/overview.png" width="100%" alt="SwAP overview: reasoning steps differ in information gain; adaptive penalties target less informative steps."></a>
