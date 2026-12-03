@@ -15,7 +15,7 @@ dynamic = ["dependencies"]
 [project.urls]
 Repository = "https://github.com/Kaylee0501/SwAP"
 Paper = "https://arxiv.org/abs/2603.00296"
-Model = "https://huggingface.co/Kaylee0501/SwAP-1.5B-theta0.3"
+Model = "https://huggingface.co/Kaylee0501/SwAP-1.5B"
 
 [tool.setuptools.packages.find]
 include = ["swap*", "verl*"]

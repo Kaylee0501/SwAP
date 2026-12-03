@@ -8,6 +8,7 @@
 
 <p align="center">
   <a href="https://arxiv.org/abs/2603.00296"><img src="https://img.shields.io/badge/arXiv-2603.00296-B31B1B?style=flat-square&logo=arxiv&logoColor=white" alt="Paper on arXiv"></a>
+  <a href="https://xintongli.notion.site/Stepwise-Penalization-for-Length-Efficient-Chain-of-Thought-Reasoning-4271c056671980a29a35c9aeb7ba4813"><img src="https://img.shields.io/badge/Notion-Blog-000000?style=flat-square&logo=notion&logoColor=white" alt="SwAP blog"></a>
   <a href="https://huggingface.co/models?author=Kaylee0501&amp;search=SwAP"><img src="https://img.shields.io/badge/Hugging%20Face-Models-FFD21E?style=flat-square&logo=huggingface&logoColor=FFD21E" alt="SwAP models on Hugging Face"></a>
 </p>
 
